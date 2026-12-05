@@ -1,0 +1,39 @@
+workflows:
+  murodbrowser-zip-apk:
+    name: MurodBrowser MAX — ZIP dan APK
+    instance_type: linux_x2
+    max_build_duration: 60
+    environment:
+      java: 17
+    scripts:
+      - name: ZIP ni ochish
+        script: |
+          cd "$CM_BUILD_DIR"
+          ZIPFILE=$(ls -1 *.zip | head -n 1)
+          echo "Topilgan zip: $ZIPFILE"
+          rm -rf loyiha
+          unzip -q -o "$ZIPFILE" -d loyiha
+          GW=$(find loyiha -maxdepth 3 -name gradlew -type f | head -n 1)
+          if [ -z "$GW" ]; then echo "XATO: zip ichida gradlew topilmadi"; exit 1; fi
+          PROJ=$(dirname "$GW")
+          if [ "$PROJ" != "loyiha" ]; then
+            mv "$PROJ" loyiha_tmp && rm -rf loyiha && mv loyiha_tmp loyiha
+          fi
+          ls -la loyiha
+      - name: local.properties
+        script: |
+          echo "sdk.dir=$ANDROID_SDK_ROOT" > "$CM_BUILD_DIR/loyiha/local.properties"
+      - name: Unit testlar
+        ignore_failure: true
+        script: |
+          cd "$CM_BUILD_DIR/loyiha"
+          chmod +x ./gradlew
+          ./gradlew testDebugUnitTest --stacktrace
+      - name: APK build (debug + release)
+        script: |
+          cd "$CM_BUILD_DIR/loyiha"
+          chmod +x ./gradlew
+          ./gradlew assembleDebug assembleRelease --stacktrace
+    artifacts:
+      - loyiha/app/build/outputs/apk/**/*.apk
+      - loyiha/app/build/reports/tests/**
