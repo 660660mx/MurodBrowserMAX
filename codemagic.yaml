@@ -38,4 +38,3 @@ workflows:
     artifacts:
       - loyiha/app/build/outputs/apk/**/*.apk
       - xatolar/*.txt
-      
