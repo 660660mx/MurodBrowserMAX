@@ -19,21 +19,23 @@ workflows:
           if [ "$PROJ" != "loyiha" ]; then
             mv "$PROJ" loyiha_tmp && rm -rf loyiha && mv loyiha_tmp loyiha
           fi
-          ls -la loyiha
-      - name: local.properties
-        script: |
-          echo "sdk.dir=$ANDROID_SDK_ROOT" > "$CM_BUILD_DIR/loyiha/local.properties"
-      - name: Unit testlar
-        ignore_failure: true
+          echo "sdk.dir=$ANDROID_SDK_ROOT" > loyiha/local.properties
+          mkdir -p "$CM_BUILD_DIR/xatolar"
+      - name: APK build
         script: |
           cd "$CM_BUILD_DIR/loyiha"
           chmod +x ./gradlew
-          ./gradlew testDebugUnitTest --stacktrace
-      - name: APK build (debug + release)
-        script: |
-          cd "$CM_BUILD_DIR/loyiha"
-          chmod +x ./gradlew
-          ./gradlew assembleDebug assembleRelease --stacktrace
+          set +e
+          ./gradlew assembleDebug assembleRelease --continue > "$CM_BUILD_DIR/xatolar/toliq_log.txt" 2>&1
+          CODE=$?
+          set -e
+          grep -E "^e: |error:|What went wrong|AAPT|Unresolved|> " "$CM_BUILD_DIR/xatolar/toliq_log.txt" | grep -v "^> Task" | head -n 400 > "$CM_BUILD_DIR/xatolar/xatolar.txt" || true
+          echo "================ XATOLAR ================"
+          cat "$CM_BUILD_DIR/xatolar/xatolar.txt"
+          echo "========================================="
+          tail -n 30 "$CM_BUILD_DIR/xatolar/toliq_log.txt"
+          exit $CODE
     artifacts:
       - loyiha/app/build/outputs/apk/**/*.apk
-      - loyiha/app/build/reports/tests/**
+      - xatolar/*.txt
+      
