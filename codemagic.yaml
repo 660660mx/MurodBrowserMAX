@@ -6,11 +6,23 @@ workflows:
     environment:
       java: 17
     scripts:
-      - name: ZIP ni ochish
+      - name: ZIP ni ochish (eng oxirgisini tanlaydi)
         script: |
           cd "$CM_BUILD_DIR"
-          ZIPFILE=$(ls -1 *.zip | head -n 1)
-          echo "Topilgan zip: $ZIPFILE"
+          echo "===> Repozitoriyadagi barcha zip fayllar:"
+          ls -la *.zip 2>/dev/null || echo "(zip yo'q)"
+          # 1) Eng OXIRGI commit qilingan .zip (eski ziplar qolsa ham yangisi olinadi)
+          ZIPFILE=$(git -C "$CM_BUILD_DIR" log --name-only --pretty=format: -n 100 2>/dev/null | grep -E '\.zip$' | awk '!seen[$0]++' | head -n 1)
+          if [ -z "$ZIPFILE" ] || [ ! -f "$ZIPFILE" ]; then
+            # 2) Zaxira: eng yangi o'zgartirilgan zip
+            ZIPFILE=$(ls -1t *.zip 2>/dev/null | head -n 1)
+          fi
+          if [ -z "$ZIPFILE" ] || [ ! -f "$ZIPFILE" ]; then
+            echo "XATO: repozitoriyada .zip fayl topilmadi."; exit 1
+          fi
+          echo "========================================="
+          echo "===> YIG'ILAYOTGAN ZIP: $ZIPFILE"
+          echo "========================================="
           rm -rf loyiha
           unzip -q -o "$ZIPFILE" -d loyiha
           GW=$(find loyiha -maxdepth 3 -name gradlew -type f | head -n 1)
@@ -21,6 +33,8 @@ workflows:
           fi
           echo "sdk.dir=$ANDROID_SDK_ROOT" > loyiha/local.properties
           mkdir -p "$CM_BUILD_DIR/xatolar"
+          echo "===> Yig'ilayotgan ilova versiyasi:"
+          grep -E "versionName|versionCode" loyiha/app/build.gradle.kts || echo "(versiya topilmadi)"
       - name: APK build
         script: |
           cd "$CM_BUILD_DIR/loyiha"
@@ -38,3 +52,4 @@ workflows:
     artifacts:
       - loyiha/app/build/outputs/apk/**/*.apk
       - xatolar/*.txt
+      
